@@ -27,6 +27,7 @@ interface PhotoContextType {
   addPhotos: (files: File[]) => void;
   updatePhoto: (id: string, updates: Partial<PhotoFile>) => void;
   removePhoto: (id: string) => void;
+  clearPhotos: () => void;
   updateDefect: (
     photoId: string,
     defectId: string,
@@ -65,6 +66,13 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
       const removed = prev.find(p => p.id === id);
       if (removed) URL.revokeObjectURL(removed.objectUrl);
       return prev.filter(p => p.id !== id);
+    });
+  };
+
+  const clearPhotos = () => {
+    setPhotos(prev => {
+      prev.forEach(p => URL.revokeObjectURL(p.objectUrl));
+      return [];
     });
   };
 
@@ -117,6 +125,7 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
         addPhotos,
         updatePhoto,
         removePhoto,
+        clearPhotos,
         updateDefect,
         addDefect,
         removeDefect,

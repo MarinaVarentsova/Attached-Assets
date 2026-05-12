@@ -13,6 +13,7 @@ import {
   Clock,
   Loader2,
   Play,
+  RotateCcw,
 } from "lucide-react";
 import { fileToBase64 } from "@/lib/utils2";
 import { renderAnnotatedPhoto } from "@/lib/renderAnnotatedPhoto";
@@ -36,7 +37,7 @@ function defaultLabelPos(
 }
 
 export default function Home() {
-  const { photos, addPhotos, updatePhoto } = usePhotos();
+  const { photos, addPhotos, updatePhoto, clearPhotos } = usePhotos();
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -197,16 +198,28 @@ export default function Home() {
             ОБРАБОТКА И АНАЛИЗ ДЕФЕКТОВ
           </p>
         </div>
-        {hasDone && (
-          <Button
-            onClick={downloadResults}
-            variant="outline"
-            data-testid="button-download-zip"
-            className="font-mono text-xs tracking-wider border-slate-600 text-slate-300 hover:text-amber-500 hover:border-amber-500"
-          >
-            <Download className="w-4 h-4 mr-2" /> СКАЧАТЬ ZIP
-          </Button>
-        )}
+        <div className="flex items-center gap-3">
+          {photos.length > 0 && (
+            <Button
+              onClick={clearPhotos}
+              variant="ghost"
+              data-testid="button-reset"
+              className="font-mono text-xs tracking-wider text-slate-500 hover:text-red-400"
+            >
+              <RotateCcw className="w-4 h-4 mr-2" /> НАЧАТЬ ЗАНОВО
+            </Button>
+          )}
+          {hasDone && (
+            <Button
+              onClick={downloadResults}
+              variant="outline"
+              data-testid="button-download-zip"
+              className="font-mono text-xs tracking-wider border-slate-600 text-slate-300 hover:text-amber-500 hover:border-amber-500"
+            >
+              <Download className="w-4 h-4 mr-2" /> СКАЧАТЬ ZIP
+            </Button>
+          )}
+        </div>
       </header>
 
       <section className="space-y-6">

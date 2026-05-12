@@ -245,10 +245,12 @@ export default function PhotoDetail() {
     const ndx = shaftDist > 1 ? dx / shaftDist : 0;
     const ndy = shaftDist > 1 ? dy / shaftDist : 1;
     // Arrowhead tip sits just outside the label rect border
-    const labelBorder = bh / 2 + 2;
+    // Arrowhead tip sits just outside the label rect border,
+    // pointing toward the circle. Drawn LAST (after label rect) so it is visible.
+    const labelBorder = bh / 2 + 4;
     const ahTipX = lx + ndx * labelBorder;
     const ahTipY = ly + ndy * labelBorder;
-    // Shaft starts after the arrowhead base
+    // Shaft starts after the arrowhead body
     const shaftStartX = lx + ndx * (labelBorder + ahLen);
     const shaftStartY = ly + ndy * (labelBorder + ahLen);
 
@@ -261,12 +263,6 @@ export default function PhotoDetail() {
           stroke={color}
           strokeWidth={isSelected ? 2.5 : 1.5}
           style={{ cursor: "default", pointerEvents: "none" }}
-        />
-        {/* Arrowhead at label side — tip points toward circle, tail toward label */}
-        <polygon
-          points={arrowheadPoints(ahTipX, ahTipY, ahTipX - ndx * 100, ahTipY - ndy * 100, ahLen, 5)}
-          fill={color}
-          style={{ pointerEvents: "none" }}
         />
 
         {/* Unfilled red circle */}
@@ -304,6 +300,13 @@ export default function PhotoDetail() {
             {d.labelText}
           </text>
         </g>
+
+        {/* Arrowhead — drawn LAST so it renders on top of the label rect */}
+        <polygon
+          points={arrowheadPoints(ahTipX, ahTipY, ahTipX - ndx * 100, ahTipY - ndy * 100, ahLen, 7)}
+          fill={color}
+          style={{ pointerEvents: "none" }}
+        />
 
         {/* Small drag handle dot on circle center */}
         {isSelected && (
