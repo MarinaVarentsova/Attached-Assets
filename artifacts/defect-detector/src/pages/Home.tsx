@@ -96,7 +96,7 @@ export default function Home() {
 
         const result = await detectDefects({
           imageBase64: base64,
-          mimeType: photo.file.type || "image/jpeg",
+          mimeType: "image/jpeg",
         });
 
         console.log(
