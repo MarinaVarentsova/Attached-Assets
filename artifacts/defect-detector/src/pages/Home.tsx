@@ -90,14 +90,31 @@ export default function Home() {
 
       try {
         const base64 = await fileToBase64(photo.file);
+        const apiBase = import.meta.env.VITE_API_URL ?? "(same-origin)";
+        const finalUrl = `${import.meta.env.VITE_API_URL ?? ""}/api/detect-defects`;
         console.log(
-          `[processPhotos] Sending request for: ${photo.fileName} (base64 length: ${base64.length})`,
+          `[processPhotos] Sending request for: ${photo.fileName}`,
+          `\n  VITE_API_URL = ${apiBase}`,
+          `\n  Final URL    = ${finalUrl}`,
+          `\n  Payload size = ${Math.round(base64.length * 0.75 / 1024)} KB (approx)`,
         );
 
-        const result = await detectDefects({
-          imageBase64: base64,
-          mimeType: "image/jpeg",
-        });
+        let result;
+        try {
+          result = await detectDefects({
+            imageBase64: base64,
+            mimeType: "image/jpeg",
+          });
+        } catch (fetchErr: unknown) {
+          const e = fetchErr as { status?: number; statusText?: string; message?: string };
+          console.error(
+            `[processPhotos] Request FAILED for ${photo.fileName}`,
+            `\n  Status      = ${e?.status ?? "?"}`,
+            `\n  StatusText  = ${e?.statusText ?? "?"}`,
+            `\n  Message     = ${e?.message ?? String(fetchErr)}`,
+          );
+          throw fetchErr;
+        }
 
         console.log(
           `[processPhotos] API response for ${photo.fileName}:`,
