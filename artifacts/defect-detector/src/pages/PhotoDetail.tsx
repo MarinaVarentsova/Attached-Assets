@@ -237,27 +237,34 @@ export default function PhotoDetail() {
     const pad = 6;
     const bw = tw + pad * 2;
     const bh = fs + pad * 2;
-    // Arrow shaft stops short of the arrowhead base so they don't overlap
+    // Arrow: arrowhead at LABEL side pointing toward circle, shaft runs to circle edge
     const ahLen = 14;
     const dx = tip.x - lx;
     const dy = tip.y - ly;
     const shaftDist = Math.sqrt(dx * dx + dy * dy);
-    const shaftEndX = shaftDist > ahLen ? tip.x - (dx / shaftDist) * ahLen : lx;
-    const shaftEndY = shaftDist > ahLen ? tip.y - (dy / shaftDist) * ahLen : ly;
+    const ndx = shaftDist > 1 ? dx / shaftDist : 0;
+    const ndy = shaftDist > 1 ? dy / shaftDist : 1;
+    // Arrowhead tip sits just outside the label rect border
+    const labelBorder = bh / 2 + 2;
+    const ahTipX = lx + ndx * labelBorder;
+    const ahTipY = ly + ndy * labelBorder;
+    // Shaft starts after the arrowhead base
+    const shaftStartX = lx + ndx * (labelBorder + ahLen);
+    const shaftStartY = ly + ndy * (labelBorder + ahLen);
 
     return (
       <g key={d.id ?? "zero"}>
-        {/* Arrow shaft */}
+        {/* Arrow shaft from just past arrowhead to circle edge */}
         <line
-          x1={lx} y1={ly}
-          x2={shaftEndX} y2={shaftEndY}
+          x1={shaftStartX} y1={shaftStartY}
+          x2={tip.x} y2={tip.y}
           stroke={color}
           strokeWidth={isSelected ? 2.5 : 1.5}
           style={{ cursor: "default", pointerEvents: "none" }}
         />
-        {/* Arrowhead — inline polygon, no url() reference */}
+        {/* Arrowhead at label side — tip points toward circle, tail toward label */}
         <polygon
-          points={arrowheadPoints(tip.x, tip.y, lx, ly, ahLen, 5)}
+          points={arrowheadPoints(ahTipX, ahTipY, ahTipX - ndx * 100, ahTipY - ndy * 100, ahLen, 5)}
           fill={color}
           style={{ pointerEvents: "none" }}
         />

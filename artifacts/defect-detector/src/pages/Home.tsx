@@ -15,6 +15,7 @@ import {
   Play,
 } from "lucide-react";
 import { fileToBase64 } from "@/lib/utils2";
+import { renderAnnotatedPhoto } from "@/lib/renderAnnotatedPhoto";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { motion } from "framer-motion";
@@ -146,11 +147,17 @@ export default function Home() {
       if (photo.status !== "done") continue;
 
       try {
-        const response = await fetch(photo.objectUrl);
-        const blob = await response.blob();
-        zip.file(photo.fileName, blob);
+        const annotatedBlob = await renderAnnotatedPhoto(photo);
+        const baseName = photo.fileName.replace(/\.[^.]+$/, "");
+        zip.file(`${baseName}_annotated.jpg`, annotatedBlob);
       } catch {
-        console.warn(`Could not fetch blob for ${photo.fileName}`);
+        try {
+          const response = await fetch(photo.objectUrl);
+          const blob = await response.blob();
+          zip.file(photo.fileName, blob);
+        } catch {
+          // skip
+        }
       }
 
       resultsJson.images.push({
