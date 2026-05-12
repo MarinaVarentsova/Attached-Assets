@@ -1,15 +1,38 @@
 import React, { useState } from "react";
 import { Link } from "wouter";
-import { usePhotos } from "@/components/PhotoContext";
+import { usePhotos, type DefectClient } from "@/components/PhotoContext";
 import { detectDefects } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { AlertCircle, UploadCloud, Download, CheckCircle, Clock, Loader2, Play } from "lucide-react";
+import {
+  AlertCircle,
+  UploadCloud,
+  Download,
+  CheckCircle,
+  Clock,
+  Loader2,
+  Play,
+} from "lucide-react";
 import { fileToBase64 } from "@/lib/utils2";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { motion } from "framer-motion";
+
+function defaultLabelPos(
+  x: number,
+  y: number,
+  index: number,
+): { labelX: number; labelY: number } {
+  const angles = [315, 45, 225, 135, 0, 270, 90, 180];
+  const angleDeg = angles[index % angles.length];
+  const rad = (angleDeg * Math.PI) / 180;
+  const dist = 0.22;
+  return {
+    labelX: Math.max(0.05, Math.min(0.88, x + Math.cos(rad) * dist)),
+    labelY: Math.max(0.05, Math.min(0.90, y + Math.sin(rad) * dist)),
+  };
+}
 
 export default function Home() {
   const { photos, addPhotos, updatePhoto } = usePhotos();
@@ -31,7 +54,7 @@ export default function Home() {
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       const files = Array.from(e.dataTransfer.files).filter(f =>
-        f.type.startsWith("image/")
+        f.type.startsWith("image/"),
       );
       addPhotos(files);
     }
@@ -40,7 +63,7 @@ export default function Home() {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const files = Array.from(e.target.files).filter(f =>
-        f.type.startsWith("image/")
+        f.type.startsWith("image/"),
       );
       addPhotos(files);
       e.target.value = "";
@@ -52,44 +75,56 @@ export default function Home() {
     setIsProcessing(true);
 
     const waitingPhotos = photos.filter(
-      p => p.status === "waiting" || p.status === "error"
+      p => p.status === "waiting" || p.status === "error",
     );
-    console.log("[processPhotos] Files to process:", waitingPhotos.map(p => p.fileName));
+    console.log(
+      "[processPhotos] Files to process:",
+      waitingPhotos.map(p => p.fileName),
+    );
 
     for (const photo of waitingPhotos) {
       updatePhoto(photo.id, { status: "processing", errorMessage: undefined });
       console.log(`[processPhotos] Processing: ${photo.fileName}`);
 
       try {
-        console.log(`[processPhotos] Converting to base64: ${photo.fileName}`);
         const base64 = await fileToBase64(photo.file);
-        console.log(`[processPhotos] Sending request for: ${photo.fileName} (${photo.file.type}, base64 length: ${base64.length})`);
+        console.log(
+          `[processPhotos] Sending request for: ${photo.fileName} (base64 length: ${base64.length})`,
+        );
 
         const result = await detectDefects({
           imageBase64: base64,
           mimeType: photo.file.type || "image/jpeg",
         });
 
-        console.log(`[processPhotos] API response for ${photo.fileName}:`, {
-          defectsCount: result?.defects?.length ?? "N/A",
-          isMock: result?.isMock,
-          error: result?.error,
-        });
+        console.log(
+          `[processPhotos] API response for ${photo.fileName}:`,
+          { defectsCount: result?.defects?.length ?? 0, isMock: result?.isMock },
+        );
 
-        const defects = Array.isArray(result?.defects) ? result.defects : [];
+        const rawDefects = Array.isArray(result?.defects) ? result.defects : [];
+
+        const defects: DefectClient[] = rawDefects.map((d, i) => ({
+          ...d,
+          editedByUser: false,
+          labelText: "дефект",
+          ...defaultLabelPos(d.x ?? 0.5, d.y ?? 0.5, i),
+        }));
 
         updatePhoto(photo.id, {
           status: "done",
-          defects: defects.map(d => ({ ...d, editedByUser: false })),
+          defects,
           isMock: result?.isMock ?? false,
           errorMessage: result?.error ?? undefined,
         });
 
-        console.log(`[processPhotos] State updated for: ${photo.fileName}, status: done`);
+        console.log(
+          `[processPhotos] State updated: ${photo.fileName}, ${defects.length} defects`,
+        );
       } catch (err: unknown) {
         const message =
           err instanceof Error ? err.message : "Ошибка при обработке фото";
-        console.error(`[processPhotos] Error processing ${photo.fileName}:`, err);
+        console.error(`[processPhotos] Error for ${photo.fileName}:`, err);
         updatePhoto(photo.id, {
           status: "error",
           errorMessage: message,
@@ -99,14 +134,13 @@ export default function Home() {
     }
 
     setIsProcessing(false);
-    console.log("[processPhotos] Done processing all files");
+    console.log("[processPhotos] Done");
   };
 
   const downloadResults = async () => {
     const zip = new JSZip();
-    const resultsJson: { images: { fileName: string; defects: object[] }[] } = {
-      images: [],
-    };
+    const resultsJson: { images: { fileName: string; defects: object[] }[] } =
+      { images: [] };
 
     for (const photo of photos) {
       if (photo.status !== "done") continue;
@@ -116,7 +150,7 @@ export default function Home() {
         const blob = await response.blob();
         zip.file(photo.fileName, blob);
       } catch {
-        console.warn(`[downloadResults] Could not fetch blob for ${photo.fileName}`);
+        console.warn(`Could not fetch blob for ${photo.fileName}`);
       }
 
       resultsJson.images.push({
@@ -130,18 +164,18 @@ export default function Home() {
           radius: d.radius,
           confidence: d.confidence,
           editedByUser: d.editedByUser,
+          labelText: d.labelText,
         })),
       });
     }
 
     zip.file("results.json", JSON.stringify(resultsJson, null, 2));
-
     const content = await zip.generateAsync({ type: "blob" });
     saveAs(content, "inspection_results.zip");
   };
 
   const hasWaiting = photos.some(
-    p => p.status === "waiting" || p.status === "error"
+    p => p.status === "waiting" || p.status === "error",
   );
   const hasDone = photos.some(p => p.status === "done");
 
@@ -169,7 +203,6 @@ export default function Home() {
       </header>
 
       <section className="space-y-6">
-        {/* Upload zone */}
         <div
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -203,7 +236,6 @@ export default function Home() {
           </label>
         </div>
 
-        {/* File queue */}
         {photos.length > 0 && (
           <div className="space-y-4">
             <div className="flex justify-between items-end">
@@ -247,7 +279,8 @@ export default function Home() {
                       />
                       {photo.isMock && (
                         <div className="absolute top-0 left-0 w-full bg-amber-500/90 text-slate-900 text-xs py-1 px-2 font-mono font-bold flex items-center">
-                          <AlertCircle className="w-3 h-3 mr-1" /> ⚠️ Тестовые данные
+                          <AlertCircle className="w-3 h-3 mr-1" /> ⚠️ Тестовые
+                          данные
                         </div>
                       )}
                       <div className="absolute bottom-2 right-2">
@@ -264,7 +297,8 @@ export default function Home() {
                             variant="secondary"
                             className="bg-amber-500/80 text-slate-900 font-mono text-xs"
                           >
-                            <Loader2 className="w-3 h-3 mr-1 animate-spin" /> Анализ...
+                            <Loader2 className="w-3 h-3 mr-1 animate-spin" />{" "}
+                            Анализ...
                           </Badge>
                         )}
                         {photo.status === "done" && (
@@ -315,7 +349,6 @@ export default function Home() {
           </div>
         )}
 
-        {/* Empty state */}
         {photos.length === 0 && (
           <p className="text-center text-slate-600 font-mono text-sm pt-4">
             Загрузите фотографии для начала анализа

@@ -1,7 +1,11 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { Defect } from "@workspace/api-client-react";
 
-export type DefectClient = Defect;
+export type DefectClient = Defect & {
+  labelX: number;
+  labelY: number;
+  labelText: string;
+};
 
 export type PhotoFile = {
   id: string;
@@ -14,14 +18,20 @@ export type PhotoFile = {
   objectUrl: string;
 };
 
-type DefectUpdater = Partial<DefectClient> | ((prev: DefectClient) => Partial<DefectClient>);
+type DefectUpdater =
+  | Partial<DefectClient>
+  | ((prev: DefectClient) => Partial<DefectClient>);
 
 interface PhotoContextType {
   photos: PhotoFile[];
   addPhotos: (files: File[]) => void;
   updatePhoto: (id: string, updates: Partial<PhotoFile>) => void;
   removePhoto: (id: string) => void;
-  updateDefect: (photoId: string, defectId: string, updater: DefectUpdater) => void;
+  updateDefect: (
+    photoId: string,
+    defectId: string,
+    updater: DefectUpdater,
+  ) => void;
   addDefect: (photoId: string, defect: DefectClient) => void;
   removeDefect: (photoId: string, defectId: string) => void;
 }
@@ -46,7 +56,7 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
 
   const updatePhoto = (id: string, updates: Partial<PhotoFile>) => {
     setPhotos(prev =>
-      prev.map(photo => (photo.id === id ? { ...photo, ...updates } : photo))
+      prev.map(photo => (photo.id === id ? { ...photo, ...updates } : photo)),
     );
   };
 
@@ -70,11 +80,12 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
           ...photo,
           defects: photo.defects.map(d => {
             if (d.id !== defectId) return d;
-            const patch = typeof updater === "function" ? updater(d) : updater;
+            const patch =
+              typeof updater === "function" ? updater(d) : updater;
             return { ...d, ...patch, editedByUser: true };
           }),
         };
-      })
+      }),
     );
   };
 
@@ -83,7 +94,7 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
       prev.map(photo => {
         if (photo.id !== photoId) return photo;
         return { ...photo, defects: [...photo.defects, defect] };
-      })
+      }),
     );
   };
 
@@ -95,7 +106,7 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
           ...photo,
           defects: photo.defects.filter(d => d.id !== defectId),
         };
-      })
+      }),
     );
   };
 
