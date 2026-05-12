@@ -6,8 +6,15 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import PhotoDetail from "@/pages/PhotoDetail";
 import { PhotoProvider } from "@/components/PhotoContext";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    mutations: {
+      throwOnError: false,
+    },
+  },
+});
 
 function Router() {
   return (
@@ -21,18 +28,22 @@ function Router() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <PhotoProvider>
-        <TooltipProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <div className="min-h-screen bg-slate-900 text-slate-100 font-sans">
-              <Router />
-            </div>
-          </WouterRouter>
-          <Toaster />
-        </TooltipProvider>
-      </PhotoProvider>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <PhotoProvider>
+          <TooltipProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+              <div className="min-h-screen bg-slate-900 text-slate-100 font-sans">
+                <ErrorBoundary>
+                  <Router />
+                </ErrorBoundary>
+              </div>
+            </WouterRouter>
+            <Toaster />
+          </TooltipProvider>
+        </PhotoProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
 

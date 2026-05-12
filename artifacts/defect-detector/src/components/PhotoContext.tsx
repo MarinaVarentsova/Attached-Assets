@@ -1,7 +1,7 @@
-import { createContext, useContext, useState, ReactNode } from "react";
-import { Defect } from "@workspace/api-client-react";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import type { Defect } from "@workspace/api-client-react";
 
-export type DefectClient = Defect & { editedByUser: boolean };
+export type DefectClient = Defect;
 
 export type PhotoFile = {
   id: string;
@@ -14,12 +14,14 @@ export type PhotoFile = {
   objectUrl: string;
 };
 
+type DefectUpdater = Partial<DefectClient> | ((prev: DefectClient) => Partial<DefectClient>);
+
 interface PhotoContextType {
   photos: PhotoFile[];
   addPhotos: (files: File[]) => void;
   updatePhoto: (id: string, updates: Partial<PhotoFile>) => void;
   removePhoto: (id: string) => void;
-  updateDefect: (photoId: string, defectId: string, updates: Partial<DefectClient>) => void;
+  updateDefect: (photoId: string, defectId: string, updater: DefectUpdater) => void;
   addDefect: (photoId: string, defect: DefectClient) => void;
   removeDefect: (photoId: string, defectId: string) => void;
 }
@@ -30,7 +32,7 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
   const [photos, setPhotos] = useState<PhotoFile[]>([]);
 
   const addPhotos = (files: File[]) => {
-    const newPhotos: PhotoFile[] = files.map((file) => ({
+    const newPhotos: PhotoFile[] = files.map(file => ({
       id: crypto.randomUUID(),
       file,
       fileName: file.name,
@@ -39,59 +41,59 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
       isMock: false,
       objectUrl: URL.createObjectURL(file),
     }));
-    setPhotos((prev) => [...prev, ...newPhotos]);
+    setPhotos(prev => [...prev, ...newPhotos]);
   };
 
   const updatePhoto = (id: string, updates: Partial<PhotoFile>) => {
-    setPhotos((prev) =>
-      prev.map((photo) => (photo.id === id ? { ...photo, ...updates } : photo))
+    setPhotos(prev =>
+      prev.map(photo => (photo.id === id ? { ...photo, ...updates } : photo))
     );
   };
 
   const removePhoto = (id: string) => {
-    setPhotos((prev) => {
-      const filtered = prev.filter((p) => p.id !== id);
-      const removed = prev.find((p) => p.id === id);
-      if (removed) {
-        URL.revokeObjectURL(removed.objectUrl);
-      }
-      return filtered;
+    setPhotos(prev => {
+      const removed = prev.find(p => p.id === id);
+      if (removed) URL.revokeObjectURL(removed.objectUrl);
+      return prev.filter(p => p.id !== id);
     });
   };
 
-  const updateDefect = (photoId: string, defectId: string, updates: Partial<DefectClient>) => {
-    setPhotos((prev) =>
-      prev.map((photo) => {
+  const updateDefect = (
+    photoId: string,
+    defectId: string,
+    updater: DefectUpdater,
+  ) => {
+    setPhotos(prev =>
+      prev.map(photo => {
         if (photo.id !== photoId) return photo;
         return {
           ...photo,
-          defects: photo.defects.map((d) =>
-            d.id === defectId ? { ...d, ...updates, editedByUser: true } : d
-          ),
+          defects: photo.defects.map(d => {
+            if (d.id !== defectId) return d;
+            const patch = typeof updater === "function" ? updater(d) : updater;
+            return { ...d, ...patch, editedByUser: true };
+          }),
         };
       })
     );
   };
 
   const addDefect = (photoId: string, defect: DefectClient) => {
-    setPhotos((prev) =>
-      prev.map((photo) => {
+    setPhotos(prev =>
+      prev.map(photo => {
         if (photo.id !== photoId) return photo;
-        return {
-          ...photo,
-          defects: [...photo.defects, defect],
-        };
+        return { ...photo, defects: [...photo.defects, defect] };
       })
     );
   };
 
   const removeDefect = (photoId: string, defectId: string) => {
-    setPhotos((prev) =>
-      prev.map((photo) => {
+    setPhotos(prev =>
+      prev.map(photo => {
         if (photo.id !== photoId) return photo;
         return {
           ...photo,
-          defects: photo.defects.filter((d) => d.id !== defectId),
+          defects: photo.defects.filter(d => d.id !== defectId),
         };
       })
     );
