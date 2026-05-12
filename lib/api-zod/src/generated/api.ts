@@ -14,3 +14,44 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Accepts a base64-encoded image and returns detected defects with coordinates
+ * @summary Detect defects in a construction photo
+ */
+export const DetectDefectsBody = zod.object({
+  imageBase64: zod.string().describe("Base64-encoded image data"),
+  mimeType: zod.string().describe("MIME type of the image (e.g. image\/jpeg)"),
+});
+
+export const DetectDefectsResponse = zod.object({
+  defects: zod.array(
+    zod.object({
+      id: zod.string(),
+      type: zod.enum([
+        "crack",
+        "chip",
+        "stain",
+        "leak",
+        "finish_damage",
+        "uneven_surface",
+        "moisture",
+        "tile_damage",
+        "deformation",
+        "installation_defect",
+        "other",
+      ]),
+      title: zod.string(),
+      description: zod.string(),
+      x: zod.number().describe("Relative X coordinate (0-1)"),
+      y: zod.number().describe("Relative Y coordinate (0-1)"),
+      radius: zod.number().describe("Relative radius (0-1)"),
+      confidence: zod.number().describe("Confidence score (0-1)"),
+      editedByUser: zod.boolean(),
+    }),
+  ),
+  isMock: zod
+    .boolean()
+    .describe("True if result is mock data (no API key or API error)"),
+  error: zod.string().nullish().describe("Error message if API failed"),
+});

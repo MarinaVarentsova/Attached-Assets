@@ -1,0 +1,123 @@
+import { createContext, useContext, useState, ReactNode } from "react";
+import { Defect } from "@workspace/api-client-react";
+
+export type DefectClient = Defect & { editedByUser: boolean };
+
+export type PhotoFile = {
+  id: string;
+  file: File;
+  fileName: string;
+  status: "waiting" | "processing" | "done" | "error";
+  defects: DefectClient[];
+  isMock: boolean;
+  errorMessage?: string;
+  objectUrl: string;
+};
+
+interface PhotoContextType {
+  photos: PhotoFile[];
+  addPhotos: (files: File[]) => void;
+  updatePhoto: (id: string, updates: Partial<PhotoFile>) => void;
+  removePhoto: (id: string) => void;
+  updateDefect: (photoId: string, defectId: string, updates: Partial<DefectClient>) => void;
+  addDefect: (photoId: string, defect: DefectClient) => void;
+  removeDefect: (photoId: string, defectId: string) => void;
+}
+
+const PhotoContext = createContext<PhotoContextType | undefined>(undefined);
+
+export function PhotoProvider({ children }: { children: ReactNode }) {
+  const [photos, setPhotos] = useState<PhotoFile[]>([]);
+
+  const addPhotos = (files: File[]) => {
+    const newPhotos: PhotoFile[] = files.map((file) => ({
+      id: crypto.randomUUID(),
+      file,
+      fileName: file.name,
+      status: "waiting",
+      defects: [],
+      isMock: false,
+      objectUrl: URL.createObjectURL(file),
+    }));
+    setPhotos((prev) => [...prev, ...newPhotos]);
+  };
+
+  const updatePhoto = (id: string, updates: Partial<PhotoFile>) => {
+    setPhotos((prev) =>
+      prev.map((photo) => (photo.id === id ? { ...photo, ...updates } : photo))
+    );
+  };
+
+  const removePhoto = (id: string) => {
+    setPhotos((prev) => {
+      const filtered = prev.filter((p) => p.id !== id);
+      const removed = prev.find((p) => p.id === id);
+      if (removed) {
+        URL.revokeObjectURL(removed.objectUrl);
+      }
+      return filtered;
+    });
+  };
+
+  const updateDefect = (photoId: string, defectId: string, updates: Partial<DefectClient>) => {
+    setPhotos((prev) =>
+      prev.map((photo) => {
+        if (photo.id !== photoId) return photo;
+        return {
+          ...photo,
+          defects: photo.defects.map((d) =>
+            d.id === defectId ? { ...d, ...updates, editedByUser: true } : d
+          ),
+        };
+      })
+    );
+  };
+
+  const addDefect = (photoId: string, defect: DefectClient) => {
+    setPhotos((prev) =>
+      prev.map((photo) => {
+        if (photo.id !== photoId) return photo;
+        return {
+          ...photo,
+          defects: [...photo.defects, defect],
+        };
+      })
+    );
+  };
+
+  const removeDefect = (photoId: string, defectId: string) => {
+    setPhotos((prev) =>
+      prev.map((photo) => {
+        if (photo.id !== photoId) return photo;
+        return {
+          ...photo,
+          defects: photo.defects.filter((d) => d.id !== defectId),
+        };
+      })
+    );
+  };
+
+  return (
+    <PhotoContext.Provider
+      value={{
+        photos,
+        addPhotos,
+        updatePhoto,
+        removePhoto,
+        updateDefect,
+        addDefect,
+        removeDefect,
+      }}
+    >
+      {children}
+    </PhotoContext.Provider>
+  );
+}
+
+export function usePhotos() {
+  const context = useContext(PhotoContext);
+  if (context === undefined) {
+    throw new Error("usePhotos must be used within a PhotoProvider");
+  }
+  return context;
+}

@@ -8,3 +8,57 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface DetectDefectsInput {
+  /** Base64-encoded image data */
+  imageBase64: string;
+  /** MIME type of the image (e.g. image/jpeg) */
+  mimeType: string;
+}
+
+export type DefectType = (typeof DefectType)[keyof typeof DefectType];
+
+export const DefectType = {
+  crack: "crack",
+  chip: "chip",
+  stain: "stain",
+  leak: "leak",
+  finish_damage: "finish_damage",
+  uneven_surface: "uneven_surface",
+  moisture: "moisture",
+  tile_damage: "tile_damage",
+  deformation: "deformation",
+  installation_defect: "installation_defect",
+  other: "other",
+} as const;
+
+export interface Defect {
+  id: string;
+  type: DefectType;
+  title: string;
+  description: string;
+  /** Relative X coordinate (0-1) */
+  x: number;
+  /** Relative Y coordinate (0-1) */
+  y: number;
+  /** Relative radius (0-1) */
+  radius: number;
+  /** Confidence score (0-1) */
+  confidence: number;
+  editedByUser: boolean;
+}
+
+export interface DetectDefectsResult {
+  defects: Defect[];
+  /** True if result is mock data (no API key or API error) */
+  isMock: boolean;
+  /**
+   * Error message if API failed
+   * @nullable
+   */
+  error?: string | null;
+}
+
+export interface ErrorResponse {
+  error: string;
+}

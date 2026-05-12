@@ -5,18 +5,26 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  DetectDefectsInput,
+  DetectDefectsResult,
+  ErrorResponse,
+  HealthStatus,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -99,3 +107,90 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Accepts a base64-encoded image and returns detected defects with coordinates
+ * @summary Detect defects in a construction photo
+ */
+export const getDetectDefectsUrl = () => {
+  return `/api/detect-defects`;
+};
+
+export const detectDefects = async (
+  detectDefectsInput: DetectDefectsInput,
+  options?: RequestInit,
+): Promise<DetectDefectsResult> => {
+  return customFetch<DetectDefectsResult>(getDetectDefectsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(detectDefectsInput),
+  });
+};
+
+export const getDetectDefectsMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof detectDefects>>,
+    TError,
+    { data: BodyType<DetectDefectsInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof detectDefects>>,
+  TError,
+  { data: BodyType<DetectDefectsInput> },
+  TContext
+> => {
+  const mutationKey = ["detectDefects"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof detectDefects>>,
+    { data: BodyType<DetectDefectsInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return detectDefects(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DetectDefectsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof detectDefects>>
+>;
+export type DetectDefectsMutationBody = BodyType<DetectDefectsInput>;
+export type DetectDefectsMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Detect defects in a construction photo
+ */
+export const useDetectDefects = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof detectDefects>>,
+    TError,
+    { data: BodyType<DetectDefectsInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof detectDefects>>,
+  TError,
+  { data: BodyType<DetectDefectsInput> },
+  TContext
+> => {
+  return useMutation(getDetectDefectsMutationOptions(options));
+};

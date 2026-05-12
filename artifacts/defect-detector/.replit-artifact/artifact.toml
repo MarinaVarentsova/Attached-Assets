@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Construction Defect Detector"
+version = "1.0.0"
+id = "artifacts/defect-detector"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23603
+
+[services.development]
+run = "pnpm --filter @workspace/defect-detector run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/defect-detector", "run", "build" ]
+publicDir = "artifacts/defect-detector/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23603"
+BASE_PATH = "/"

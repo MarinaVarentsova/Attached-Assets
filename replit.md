@@ -1,44 +1,58 @@
-# [Project name]
+# Defect Detector
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A construction site photo batch uploader that automatically detects defects using OpenAI Vision API, displays them as interactive red circles, and exports annotated results as a ZIP archive.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
+- `pnpm --filter @workspace/defect-detector run dev` — run the frontend (port 23603)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Required env: `OPENAI_API_KEY` — OpenAI API key for Vision API (optional: falls back to mock data)
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
+- Frontend: React + Vite, Tailwind CSS, shadcn/ui, framer-motion, wouter
 - API: Express 5
-- DB: PostgreSQL + Drizzle ORM
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
 - Build: esbuild (CJS bundle)
+- ZIP export: jszip + file-saver
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `lib/api-spec/openapi.yaml` — API contract (source of truth)
+- `lib/api-client-react/src/generated/` — generated React Query hooks
+- `lib/api-zod/src/generated/` — generated Zod schemas
+- `artifacts/api-server/src/lib/detectDefects.ts` — AI detection logic + mock fallback
+- `artifacts/api-server/src/routes/defects.ts` — POST /api/detect-defects route
+- `artifacts/defect-detector/src/pages/Home.tsx` — upload + gallery page
+- `artifacts/defect-detector/src/pages/PhotoDetail.tsx` — defect circle editor
+- `artifacts/defect-detector/src/components/PhotoContext.tsx` — global photo state
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- All AI calls go through the backend — OPENAI_API_KEY is never exposed to the frontend
+- If OPENAI_API_KEY is missing or AI fails, the server returns mock defects with `isMock: true` and the UI shows a warning banner
+- Defect coordinates (x, y, radius) are stored as relative values 0–1 for display-size independence
+- Photo state is held in React Context (in-memory only, no localStorage)
+- SVG overlay is used for defect circles, positioned absolutely over the image
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
-
-## User preferences
-
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Upload multiple construction site photos (JPG, PNG, WEBP) via drag-and-drop or file picker
+- Batch-process all photos through OpenAI GPT-4o Vision for defect detection
+- View each photo with red defect circles overlaid at detected positions
+- Interactively drag, resize, add, and delete defect circles
+- Download a ZIP with annotated images + results.json
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- After any OpenAPI spec change, run `pnpm --filter @workspace/api-spec run codegen` before modifying routes or frontend hooks
+- The `detectDefects.ts` module is the only place that calls OpenAI — keep it that way
+- `jszip` and `file-saver` must be in the defect-detector package devDependencies
 
 ## Pointers
 

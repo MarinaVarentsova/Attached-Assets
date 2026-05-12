@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: defects
+    description: Defect detection operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /detect-defects:
+    post:
+      operationId: detectDefects
+      tags: [defects]
+      summary: Detect defects in a construction photo
+      description: Accepts a base64-encoded image and returns detected defects with coordinates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DetectDefectsInput"
+      responses:
+        "200":
+          description: Detection result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetectDefectsResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +69,88 @@ components:
       required:
         - status
 
+    DetectDefectsInput:
+      type: object
+      required:
+        - imageBase64
+        - mimeType
+      properties:
+        imageBase64:
+          type: string
+          description: Base64-encoded image data
+        mimeType:
+          type: string
+          description: MIME type of the image (e.g. image/jpeg)
+
+    Defect:
+      type: object
+      required:
+        - id
+        - type
+        - title
+        - description
+        - x
+        - y
+        - radius
+        - confidence
+        - editedByUser
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+            - crack
+            - chip
+            - stain
+            - leak
+            - finish_damage
+            - uneven_surface
+            - moisture
+            - tile_damage
+            - deformation
+            - installation_defect
+            - other
+        title:
+          type: string
+        description:
+          type: string
+        x:
+          type: number
+          description: Relative X coordinate (0-1)
+        y:
+          type: number
+          description: Relative Y coordinate (0-1)
+        radius:
+          type: number
+          description: Relative radius (0-1)
+        confidence:
+          type: number
+          description: Confidence score (0-1)
+        editedByUser:
+          type: boolean
+
+    DetectDefectsResult:
+      type: object
+      required:
+        - defects
+        - isMock
+      properties:
+        defects:
+          type: array
+          items:
+            $ref: "#/components/schemas/Defect"
+        isMock:
+          type: boolean
+          description: True if result is mock data (no API key or API error)
+        error:
+          type: ["string", "null"]
+          description: Error message if API failed
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
