@@ -18,8 +18,6 @@ import { ChevronLeft, Trash2, AlertCircle } from "lucide-react";
 
 const RED = "#ef4444";
 const AMBER = "#f59e0b";
-const ARROW_MARKER_ID = "dd-arrow-red";
-const ARROW_MARKER_SEL = "dd-arrow-sel";
 
 type DragKind =
   | { type: "circle"; id: string }
@@ -50,6 +48,26 @@ function arrowTip(
   const dist = Math.sqrt(dx * dx + dy * dy);
   if (dist <= r + 1) return { x: cx, y: cy };
   return { x: cx + (dx / dist) * r, y: cy + (dy / dist) * r };
+}
+
+function arrowheadPoints(
+  tipX: number, tipY: number,
+  tailX: number, tailY: number,
+  len = 14, halfWidth = 5,
+): string {
+  const dx = tipX - tailX;
+  const dy = tipY - tailY;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  if (dist < 1) return `${tipX},${tipY}`;
+  const ndx = dx / dist;
+  const ndy = dy / dist;
+  const bx = tipX - ndx * len;
+  const by = tipY - ndy * len;
+  const w1x = bx - ndy * halfWidth;
+  const w1y = by + ndx * halfWidth;
+  const w2x = bx + ndy * halfWidth;
+  const w2y = by - ndx * halfWidth;
+  return `${tipX},${tipY} ${w1x},${w1y} ${w2x},${w2y}`;
 }
 
 function estimateTextWidth(text: string, fontSize: number): number {
@@ -170,8 +188,8 @@ export default function PhotoDetail() {
   const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
     if (didDragRef.current) { didDragRef.current = false; return; }
     const tag = (e.target as SVGElement).tagName;
+    // Don't create new defect when clicking existing annotations
     if (["circle", "line", "text", "tspan", "rect", "polygon"].includes(tag)) {
-      setSelectedId(null);
       return;
     }
 
@@ -214,23 +232,34 @@ export default function PhotoDetail() {
     const tip = arrowTip(cx, cy, r, lx, ly);
 
     const color = isSelected ? AMBER : RED;
-    const markerId = isSelected ? ARROW_MARKER_SEL : ARROW_MARKER_ID;
     const fs = 14;
     const tw = estimateTextWidth(d.labelText, fs);
     const pad = 6;
     const bw = tw + pad * 2;
     const bh = fs + pad * 2;
+    // Arrow shaft stops short of the arrowhead base so they don't overlap
+    const ahLen = 14;
+    const dx = tip.x - lx;
+    const dy = tip.y - ly;
+    const shaftDist = Math.sqrt(dx * dx + dy * dy);
+    const shaftEndX = shaftDist > ahLen ? tip.x - (dx / shaftDist) * ahLen : lx;
+    const shaftEndY = shaftDist > ahLen ? tip.y - (dy / shaftDist) * ahLen : ly;
 
     return (
       <g key={d.id ?? "zero"}>
-        {/* Arrow line from label to circle edge */}
+        {/* Arrow shaft */}
         <line
           x1={lx} y1={ly}
-          x2={tip.x} y2={tip.y}
+          x2={shaftEndX} y2={shaftEndY}
           stroke={color}
           strokeWidth={isSelected ? 2.5 : 1.5}
-          markerEnd={`url(#${markerId})`}
           style={{ cursor: "default", pointerEvents: "none" }}
+        />
+        {/* Arrowhead — inline polygon, no url() reference */}
+        <polygon
+          points={arrowheadPoints(tip.x, tip.y, lx, ly, ahLen, 5)}
+          fill={color}
+          style={{ pointerEvents: "none" }}
         />
 
         {/* Unfilled red circle */}
@@ -364,24 +393,21 @@ export default function PhotoDetail() {
             alt={photo.fileName}
             className="block object-contain"
             style={{ maxHeight: "82vh", maxWidth: "100%" }}
+            onLoad={() => {
+              if (svgRef.current) {
+                const r = svgRef.current.getBoundingClientRect();
+                if (r.width > 0 && r.height > 0)
+                  setSvgSize({ w: r.width, h: r.height });
+              }
+            }}
           />
           <svg
             ref={svgRef}
             className="absolute top-0 left-0 w-full h-full"
-            style={{ cursor: dragging ? "grabbing" : "crosshair" }}
+            style={{ cursor: dragging ? "grabbing" : "crosshair", overflow: "visible" }}
             onClick={handleSvgClick}
-            preserveAspectRatio="none"
             data-testid="svg-defect-overlay"
           >
-            <defs>
-              <marker id={ARROW_MARKER_ID} markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto" markerUnits="strokeWidth">
-                <polygon points="0 0, 9 3.5, 0 7" fill={RED} />
-              </marker>
-              <marker id={ARROW_MARKER_SEL} markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto" markerUnits="strokeWidth">
-                <polygon points="0 0, 9 3.5, 0 7" fill={AMBER} />
-              </marker>
-            </defs>
-
             {defects.map(d =>
               renderAnnotation(
                 d,
